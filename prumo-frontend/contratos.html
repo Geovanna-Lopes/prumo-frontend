@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Contratos — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><div class="eyebrow">Acompanhamento</div><h1 style="font:800 34px Manrope;letter-spacing:-1.2px;margin:6px 0">Contratos e execução</h1><div id="contracts" class="list" style="margin-top:22px"><div class="empty">Carregando…</div></div></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+let rows = [];
+const me = () => Number(user()?.id);
+async function load() {
+  const host = document.querySelector('#contracts');
+  try {
+    rows = await api('/contratos');
+    host.innerHTML = rows.length ? rows.map(card).join('') : '<div class="empty">Você ainda não possui contratos.</div>';
+  } catch (e) { host.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; }
+}
+function card(c) {
+  const [label, cls] = contractStatus(c.status);
+  const isBuyer = Number(c.contratante_id) === me();
+  const pays = (c.Pagamentos || []).map((p) => {
+    const [pl, pc] = paymentStatus(p.status);
+    const can = isBuyer && p.status === 1;
+    return `<div class="sub-row" data-pay="${p.id}"><span>${money(p.valor)}${p.chave_pix ? ` · Pix: ${escapeHtml(p.chave_pix)}` : ''}</span><span class="row-actions"><span class="tag ${pc}">${pl}</span>${can ? '<button class="small" data-act="pay-ok">Confirmar</button><button class="small secondary" data-act="pay-no">Cancelar</button>' : ''}</span></div>`;
+  }).join('');
+  return `<article class="card" data-id="${c.id}">
+    <div class="toolbar"><div><span class="tag ${cls}">${label}</span><h3 style="margin:8px 0 0">${escapeHtml(c.Publicacao?.titulo || 'Serviço')}</h3></div><strong class="price">${money(c.valor)}</strong></div>
+    <p class="muted">Contratante: ${escapeHtml(c.contratante?.nome || '')} · Prestador: ${escapeHtml(c.prestador?.nome || '')}<br>Você é ${isBuyer ? 'o contratante' : 'o prestador'}.</p>
+    ${pays ? `<div><b>Pagamentos</b>${pays}</div>` : ''}
+    <div class="form-actions" style="flex-wrap:wrap">
+      ${c.status === 1 ? '<button data-act="finish">Marcar como concluído</button><button class="secondary" data-act="pay">Registrar pagamento</button><button class="danger" data-act="cancel">Cancelar contrato</button>' : ''}
+      ${c.status === 2 ? '<button data-act="review">Avaliar participante</button>' : ''}
+    </div></article>`;
+}
+document.querySelector('#contracts').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-act]');
+  if (!b) return;
+  const id = b.closest('[data-id]')?.dataset.id;
+  const act = b.dataset.act;
+  try {
+    if (act === 'finish' && await confirmModal({ title: 'Concluir serviço?', message: 'O contrato e a publicação serão marcados como concluídos.' })) {
+      await api(`/contratos/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 2 }) }); toast('Serviço concluído.'); load();
+    } else if (act === 'cancel' && await confirmModal({ title: 'Cancelar contrato?', message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Cancelar contrato', danger: true })) {
+      await api(`/contratos/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 3 }) }); toast('Contrato cancelado.'); load();
+    } else if (act === 'pay') {
+      const c = rows.find((r) => r.id == id);
+      formModal({ title: 'Registrar pagamento', submitLabel: 'Registrar', fields: [
+        { name: 'valor', label: 'Valor (R$)', type: 'number', min: 0, step: '0.01', required: true, value: c.valor },
+        { name: 'chave_pix', label: 'Chave Pix (opcional)' }
+      ], onSubmit: async (d) => { await api(`/contratos/${id}/pagamentos`, { method: 'POST', body: JSON.stringify({ valor: Number(d.valor), chave_pix: d.chave_pix || null }) }); toast('Pagamento registrado como pendente.'); load(); } });
+    } else if (act === 'pay-ok' || act === 'pay-no') {
+      const pid = b.closest('[data-pay]').dataset.pay;
+      await api(`/pagamentos/${pid}/status`, { method: 'PATCH', body: JSON.stringify({ status: act === 'pay-ok' ? 2 : 3 }) }); toast('Pagamento atualizado.'); load();
+    } else if (act === 'review') {
+      formModal({ title: 'Avaliar participante', submitLabel: 'Enviar avaliação', fields: [
+        { name: 'nota', label: 'Nota (1 a 5)', type: 'number', min: 1, max: 5, step: '1', required: true, value: 5 },
+        { name: 'comentario', label: 'Comentário (opcional)', textarea: true }
+      ], onSubmit: async (d) => { await api(`/contratos/${id}/avaliacoes`, { method: 'POST', body: JSON.stringify({ nota: Number(d.nota), comentario: d.comentario || '' }) }); toast('Avaliação enviada.'); } });
+    }
+  } catch (e) { toast(e.message, true); }
+});
+if (requireLogin()) load();
+</script>
+</body>
+</html>

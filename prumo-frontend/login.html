@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Entrar — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><section class="form-wrap panel"><div class="eyebrow">Bem-vindo de volta</div><h1>Entre na sua conta</h1><p class="muted">Acesse suas conversas, propostas e serviços.</p>
+<form id="login-form"><div class="field"><label>E-mail</label><input type="email" name="email" autocomplete="email" required></div><div class="field"><label>Senha</label><input type="password" name="senha" autocomplete="current-password" required></div><button class="btn" style="width:100%">Entrar</button></form>
+<p class="muted">Ainda não tem conta? <a href="cadastro.html" style="color:var(--green);font-weight:700">Cadastre-se</a></p></section></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+if (token()) location.replace('index.html');
+document.querySelector('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button:not([type=button])'); btn.disabled = true;
+  try {
+    const r = await api('/auth/login', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    localStorage.setItem('prumo_token', r.token);
+    localStorage.setItem('prumo_user', JSON.stringify(r.usuario));
+    location.href = 'index.html';
+  } catch (x) { toast(x.message, true); btn.disabled = false; }
+});
+</script>
+</body>
+</html>

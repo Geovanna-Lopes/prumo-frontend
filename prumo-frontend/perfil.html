@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Meu perfil — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><section class="form-wrap panel"><div class="eyebrow">Sua conta</div><h1>Meu perfil</h1>
+<form id="profile-form"><div class="field"><label>Nome</label><input name="nome" maxlength="120" required></div><div class="field"><label>E-mail</label><input name="email" type="email" required></div><div class="field"><label>Foto (URL opcional)</label><input name="foto" type="url"></div><div class="field"><label>Nova senha (deixe em branco para manter)</label><input name="senha" type="password" minlength="8" autocomplete="new-password"></div><button style="width:100%">Salvar alterações</button></form>
+<h2 style="font:800 20px Manrope;margin:28px 0 8px">Avaliações recebidas</h2><div id="reviews" class="stack"><span class="muted">Carregando…</span></div>
+<div class="stack" style="margin-top:26px"><button class="secondary" id="logout">Sair da conta</button><button class="danger" id="delete">Excluir minha conta</button></div></section></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+if (requireLogin()) {
+  const u = user();
+  (async () => {
+    try {
+      const data = await api(`/usuarios/${u.id}`);
+      for (const [k, v] of Object.entries(data)) { const f = document.querySelector(`[name="${k}"]`); if (f && k !== 'senha') f.value = v || ''; }
+    } catch (e) { toast(e.message, true); }
+    try {
+      const rev = await api(`/usuarios/${u.id}/avaliacoes`);
+      document.querySelector('#reviews').innerHTML = rev.length ? rev.map((r) => `<div class="sub-row"><div><span class="stars">${'★'.repeat(r.nota)}${'☆'.repeat(5 - r.nota)}</span> <b>${escapeHtml(r.avaliador?.nome || '')}</b><br><span class="muted">${escapeHtml(r.comentario || 'Sem comentário')}</span></div></div>`).join('') : '<span class="muted">Você ainda não recebeu avaliações.</span>';
+    } catch { document.querySelector('#reviews').textContent = ''; }
+  })();
+
+  document.querySelector('#profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    if (!d.senha) delete d.senha;
+    d.foto = d.foto || null;
+    try {
+      const updated = await api(`/usuarios/${u.id}`, { method: 'PATCH', body: JSON.stringify(d) });
+      localStorage.setItem('prumo_user', JSON.stringify(updated));
+      e.target.senha.value = '';
+      toast('Perfil atualizado.');
+    } catch (x) { toast(x.message, true); }
+  });
+  document.querySelector('#logout').addEventListener('click', () => logout());
+  document.querySelector('#delete').addEventListener('click', async () => {
+    if (!(await confirmModal({ title: 'Excluir conta?', message: 'Sua conta será removida definitivamente. Contas com publicações, conversas ou contratos não podem ser excluídas.', confirmLabel: 'Excluir conta', danger: true }))) return;
+    try { await api(`/usuarios/${u.id}`, { method: 'DELETE' }); localStorage.clear(); location.href = 'index.html'; }
+    catch (x) { toast(x.message.includes('dependências') ? 'Não é possível excluir: sua conta possui publicações, conversas ou contratos vinculados.' : x.message, true); }
+  });
+}
+</script>
+</body>
+</html>

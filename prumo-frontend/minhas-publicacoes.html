@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Minhas publicações — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><div class="toolbar"><div><div class="eyebrow">Seu espaço</div><h1 style="font:800 34px Manrope;letter-spacing:-1.2px;margin:6px 0">Minhas publicações</h1><p class="muted">Crie, edite, exclua e acompanhe propostas.</p></div><a class="btn" href="publicar.html">+ Nova publicação</a></div><div class="list" id="mine-list" style="margin-top:22px"><div class="empty">Carregando…</div></div></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+let rows = [];
+async function load() {
+  const el = document.querySelector('#mine-list');
+  try {
+    rows = await api('/publicacoes/minhas');
+    el.innerHTML = rows.length ? rows.map((p) => `
+      <article class="list-row" data-id="${p.id}"><div><span class="tag">${statusName(p.status)}</span><h3 style="margin-top:8px">${escapeHtml(p.titulo)}</h3>
+        <div class="meta">${escapeHtml(p.localizacao || 'Local a combinar')} · ${money(p.valor)}</div></div>
+        <div class="row-actions">
+          <button class="small" data-act="prop">Propostas</button>
+          ${p.status === 1 ? '<button class="small secondary" data-act="edit">Editar</button><button class="small danger" data-act="del">Excluir</button>' : '<a class="btn small secondary" href="contratos.html">Ver contrato</a>'}
+        </div></article>`).join('') : '<div class="empty">Você ainda não publicou nenhum serviço.</div>';
+  } catch (e) { el.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; }
+}
+
+document.querySelector('#mine-list').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  const p = rows.find((r) => r.id == btn.closest('[data-id]').dataset.id);
+  ({ prop: () => showProposals(p), edit: () => editPublication(p), del: () => removePublication(p) })[btn.dataset.act]();
+});
+
+function editPublication(p) {
+  formModal({
+    title: 'Editar publicação',
+    fields: [
+      { name: 'titulo', label: 'Título', value: p.titulo, required: true, maxlength: 150 },
+      { name: 'descricao', label: 'Descrição', value: p.descricao, textarea: true, required: true },
+      { name: 'localizacao', label: 'Localização', value: p.localizacao || '' },
+      { name: 'valor', label: 'Valor (R$)', type: 'number', min: 0, step: '0.01', value: p.valor ?? '' }
+    ],
+    onSubmit: async (d) => {
+      const body = { titulo: d.titulo, descricao: d.descricao, localizacao: d.localizacao || null, valor: d.valor === '' ? null : Number(d.valor) };
+      await api(`/publicacoes/${p.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      toast('Publicação atualizada.'); load();
+    }
+  });
+}
+
+async function removePublication(p) {
+  if (!(await confirmModal({ title: 'Excluir publicação?', message: `“${p.titulo}” será removida definitivamente.`, confirmLabel: 'Excluir', danger: true }))) return;
+  try { await api(`/publicacoes/${p.id}`, { method: 'DELETE' }); toast('Publicação excluída.'); load(); }
+  catch (e) { toast(e.message, true); }
+}
+
+async function showProposals(p) {
+  try {
+    const props = await api(`/publicacoes/${p.id}/propostas`);
+    const modal = openModal(`<h2>Propostas</h2><p class="muted">${escapeHtml(p.titulo)}</p><div class="stack">${props.length ? props.map((x) => {
+      const [label, cls] = proposalStatus(x.status);
+      return `<div class="sub-row" data-pid="${x.id}"><div><b>${escapeHtml(x.proponente?.nome || 'Usuário')}</b> · <span class="price">${money(x.valor)}</span><br><span class="muted">${escapeHtml(x.descricao || 'Sem observações')}</span></div>
+        <div class="row-actions"><span class="tag ${cls}">${label}</span>${x.status === 1 && p.status === 1 ? '<button class="small" data-d="2">Aceitar</button><button class="small secondary" data-d="3">Recusar</button>' : ''}</div></div>`;
+    }).join('') : '<div class="empty">Ainda não há propostas.</div>'}</div>`);
+    modal.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('button[data-d]');
+      if (!b) return;
+      const id = b.closest('[data-pid]').dataset.pid;
+      const accept = b.dataset.d === '2';
+      if (accept && !(await confirmModal({ title: 'Aceitar proposta?', message: 'Um contrato será criado e as demais propostas serão recusadas.', confirmLabel: 'Aceitar' }))) return;
+      try {
+        await api(`/propostas/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: Number(b.dataset.d) }) });
+        closeModal(); toast(accept ? 'Proposta aceita! Contrato criado.' : 'Proposta recusada.'); load();
+      } catch (e) { toast(e.message, true); }
+    });
+  } catch (e) { toast(e.message, true); }
+}
+if (requireLogin()) load();
+</script>
+</body>
+</html>

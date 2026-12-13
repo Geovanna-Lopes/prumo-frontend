@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Encontre quem resolve — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container">
+<section class="hero"><div><div class="eyebrow">Marketplace de serviços</div><h1>O serviço que você precisa. A pessoa certa para fazer.</h1><p>Conectamos pessoas que precisam de uma solução a profissionais prontos para realizar. Converse, combine e acompanhe tudo em um só lugar.</p><a class="btn" href="#explorar">Encontrar um serviço <span>→</span></a></div><div class="hero-art">P.</div></section>
+<section id="explorar"><div class="section-head"><div><div class="eyebrow">Oportunidades</div><h2>Serviços disponíveis</h2><p class="muted">Encontre uma oportunidade ou publique o que você precisa.</p></div>
+<form class="search" id="search-form"><input id="search-input" type="search" placeholder="Buscar serviço ou palavra-chave"><button>Buscar</button></form></div>
+<div class="grid" id="services"><div class="empty">Carregando publicações…</div></div></section>
+</main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+async function loadExplore(q = '') {
+  const host = document.querySelector('#services');
+  try {
+    const rows = await api(`/publicacoes${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+    host.innerHTML = rows.length ? rows.map((p) => `
+      <article class="card service-card">
+        <div class="meta"><span class="tag">${statusName(p.status)}</span><span>${escapeHtml(p.localizacao || 'Local a combinar')}</span></div>
+        <h3>${escapeHtml(p.titulo)}</h3>
+        <p>${escapeHtml(p.descricao.slice(0, 150))}${p.descricao.length > 150 ? '…' : ''}</p>
+        <div class="toolbar"><span class="price">${money(p.valor)}</span><span class="muted">por ${escapeHtml(p.publicador?.nome || 'Usuário')}</span></div>
+        <button data-id="${p.id}">Ver detalhes</button>
+      </article>`).join('') : '<div class="empty">Nenhum serviço disponível com esse filtro.</div>';
+    host.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', () => openService(b.dataset.id)));
+  } catch (e) { host.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; }
+}
+
+async function openService(id) {
+  try {
+    const p = await api(`/publicacoes/${id}`);
+    const me = user();
+    const mine = me && Number(me.id) === Number(p.usuario_id);
+    let actions = '';
+    if (!me) actions = '<a class="btn" href="login.html">Entre para conversar ou propor</a>';
+    else if (mine) actions = '<a class="btn secondary" href="minhas-publicacoes.html">Gerenciar em “Minhas publicações”</a>';
+    else if (p.status === 1) actions = '<button data-chat>Tenho interesse / conversar</button><button class="secondary" data-prop>Enviar proposta</button>';
+    const modal = openModal(`<span class="tag">${statusName(p.status)}</span><h2 style="margin-top:10px">${escapeHtml(p.titulo)}</h2>
+      <p style="white-space:pre-line">${escapeHtml(p.descricao)}</p>
+      <p class="muted">Publicador: ${escapeHtml(p.publicador?.nome || '')}<br>Localização: ${escapeHtml(p.localizacao || 'A combinar')}</p>
+      <h3 class="price">${money(p.valor)}</h3><div class="form-actions">${actions}</div>`);
+    modal.querySelector('[data-chat]')?.addEventListener('click', async () => {
+      try { const c = await api(`/publicacoes/${p.id}/conversas`, { method: 'POST', body: '{}' }); location.href = `conversas.html?id=${c.id}`; }
+      catch (e) { toast(e.message, true); }
+    });
+    modal.querySelector('[data-prop]')?.addEventListener('click', () => sendProposal(p));
+  } catch (e) { toast(e.message, true); }
+}
+
+function sendProposal(p) {
+  formModal({
+    title: 'Enviar proposta', description: p.titulo, submitLabel: 'Enviar proposta',
+    fields: [
+      { name: 'valor', label: 'Valor proposto (R$)', type: 'number', min: 0, step: '0.01', required: true, value: p.valor ?? '' },
+      { name: 'descricao', label: 'Condições ou observações (opcional)', textarea: true }
+    ],
+    onSubmit: async (d) => {
+      await api(`/publicacoes/${p.id}/propostas`, { method: 'POST', body: JSON.stringify({ valor: Number(d.valor), descricao: d.descricao || '' }) });
+      toast('Proposta enviada!');
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('#search-form').addEventListener('submit', (e) => { e.preventDefault(); loadExplore(document.querySelector('#search-input').value.trim()); });
+  loadExplore();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Criar conta — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><section class="form-wrap panel"><div class="eyebrow">Faça parte</div><h1>Crie sua conta</h1><p class="muted">Uma conta para contratar e prestar serviços.</p>
+<form id="register-form"><div class="field"><label>Nome</label><input name="nome" maxlength="120" autocomplete="name" required></div><div class="field"><label>E-mail</label><input type="email" name="email" autocomplete="email" required></div><div class="field"><label>Senha (mínimo 8 caracteres)</label><input type="password" name="senha" minlength="8" autocomplete="new-password" required></div><button class="btn" style="width:100%">Criar conta</button></form>
+<p class="muted">Já tem conta? <a href="login.html" style="color:var(--green);font-weight:700">Entrar</a></p></section></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+if (token()) location.replace('index.html');
+document.querySelector('#register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button:not([type=button])'); btn.disabled = true;
+  const d = Object.fromEntries(new FormData(e.target));
+  try {
+    await api('/usuarios', { method: 'POST', body: JSON.stringify(d) });
+    const r = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: d.email, senha: d.senha }) });
+    localStorage.setItem('prumo_token', r.token);
+    localStorage.setItem('prumo_user', JSON.stringify(r.usuario));
+    toast('Conta criada! Bem-vindo(a).');
+    setTimeout(() => (location.href = 'index.html'), 700);
+  } catch (x) { toast(x.message, true); btn.disabled = false; }
+});
+</script>
+</body>
+</html>

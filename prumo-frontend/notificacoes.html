@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Notificações — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><div class="toolbar"><div><div class="eyebrow">Atualizações</div><h1 style="font:800 34px Manrope;letter-spacing:-1.2px;margin:6px 0">Notificações</h1></div><button class="secondary hidden" id="read-all">Marcar todas como lidas</button></div><div id="notices" style="margin-top:22px"><div class="empty">Carregando…</div></div></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+let rows = [];
+async function load() {
+  const host = document.querySelector('#notices');
+  try {
+    rows = await api('/notificacoes');
+    document.querySelector('#read-all').classList.toggle('hidden', !rows.some((n) => !n.lida));
+    host.innerHTML = rows.length ? rows.map((n) => `<article class="notice ${n.lida ? '' : 'unread'}"><div class="toolbar"><b>${escapeHtml(n.titulo)}</b><small class="muted">${dateBR(n.criado_em)}</small></div><p>${escapeHtml(n.mensagem)}</p>${n.lida ? '' : `<button class="secondary small" data-id="${n.id}">Marcar como lida</button>`}</article>`).join('') : '<div class="empty">Você está em dia. Nenhuma notificação por aqui.</div>';
+  } catch (e) { host.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; }
+}
+document.querySelector('#notices').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-id]'); if (!b) return;
+  try { await api(`/notificacoes/${b.dataset.id}/lida`, { method: 'PATCH', body: '{}' }); load(); } catch (e) { toast(e.message, true); }
+});
+document.querySelector('#read-all').addEventListener('click', async () => {
+  try { await Promise.all(rows.filter((n) => !n.lida).map((n) => api(`/notificacoes/${n.id}/lida`, { method: 'PATCH', body: '{}' }))); load(); } catch (e) { toast(e.message, true); }
+});
+if (requireLogin()) load();
+</script>
+</body>
+</html>

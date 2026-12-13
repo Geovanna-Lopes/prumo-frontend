@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4b">
+<meta name="description" content="Prumo — marketplace de serviços. Encontre quem resolve.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<title>Conversas — Prumo</title>
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">prumo<span>.</span></a><nav class="nav" id="nav"></nav><div class="nav-right" id="nav-right"></div></header>
+<main class="container"><div class="eyebrow">Comunicação</div><h1 style="font:800 34px Manrope;letter-spacing:-1.2px;margin:6px 0">Suas conversas</h1>
+<div class="chat-layout" style="margin-top:18px"><section class="panel"><div id="conversation-list" class="list"><div class="empty">Carregando…</div></div></section>
+<section class="panel"><div id="chat-title"><h2>Selecione uma conversa</h2><p class="muted">Suas mensagens aparecerão aqui.</p></div><div id="messages" class="chat-messages"></div>
+<form id="message-form" class="chat-compose"><input id="message-input" placeholder="Escreva uma mensagem…" autocomplete="off" required><button>Enviar</button></form></section></div></main>
+<footer class="footer">Prumo · Conexões que fazem acontecer.</footer>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+let current = null, timer = null;
+async function selectConversation(id, title) {
+  current = id;
+  document.querySelector('#chat-title').innerHTML = `<h2>${escapeHtml(title)}</h2><p class="muted">Conversa privada entre os participantes.</p>`;
+  await loadMessages();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) loadMessages(true); }, 8000);
+}
+async function loadMessages(silent = false) {
+  if (!current) return;
+  try {
+    const rows = await api(`/conversas/${current}/mensagens`);
+    const box = document.querySelector('#messages');
+    box.innerHTML = rows.length ? rows.map((m) => `<div class="bubble ${Number(m.usuario_id) === Number(user()?.id) ? 'mine' : ''}"><b>${escapeHtml(m.Usuario?.nome || 'Participante')}</b><div>${escapeHtml(m.conteudo)}</div><small class="muted">${dateBR(m.criado_em)}</small></div>`).join('') : '<div class="muted">Nenhuma mensagem ainda. Diga olá!</div>';
+    box.scrollTop = box.scrollHeight;
+  } catch (e) { if (!silent) toast(e.message, true); }
+}
+async function init() {
+  const list = document.querySelector('#conversation-list');
+  try {
+    const rows = await api('/conversas');
+    list.innerHTML = rows.length ? rows.map((c) => `<button class="secondary" style="width:100%;text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;gap:2px" data-id="${c.id}" data-title="${escapeHtml(c.Publicacao?.titulo || 'Conversa')}">${escapeHtml(c.Publicacao?.titulo || 'Publicação')}<small class="muted">${c.Mensagems?.[0] ? escapeHtml(c.Mensagems[0].conteudo.slice(0, 40)) : 'Sem mensagens'}</small></button>`).join('') : '<div class="empty">Nenhuma conversa iniciada. Explore serviços e toque em “Tenho interesse”.</div>';
+    list.querySelectorAll('button[data-id]').forEach((b) => b.addEventListener('click', () => selectConversation(b.dataset.id, b.dataset.title)));
+    const id = new URLSearchParams(location.search).get('id');
+    const c = id && rows.find((x) => x.id == id);
+    if (c) selectConversation(c.id, c.Publicacao?.titulo || 'Conversa');
+  } catch (e) { list.innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; }
+}
+document.querySelector('#message-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!current) return toast('Selecione uma conversa primeiro.', true);
+  const input = document.querySelector('#message-input');
+  try { await api(`/conversas/${current}/mensagens`, { method: 'POST', body: JSON.stringify({ conteudo: input.value }) }); input.value = ''; await loadMessages(); }
+  catch (x) { toast(x.message, true); }
+});
+if (requireLogin()) init();
+</script>
+</body>
+</html>
