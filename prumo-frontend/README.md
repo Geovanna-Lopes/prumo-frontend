@@ -94,20 +94,8 @@ prumo-frontend/
 └── README.md
 ```
 
-## Contribuição
-
-Sugestões e contribuições são bem-vindas. Para colaborar:
-
-1. Crie um fork do repositório.
-2. Crie uma branch para sua alteração.
-3. Implemente a melhoria mantendo a identidade visual e os padrões existentes.
-4. Teste a navegação e a integração com a API.
-5. Envie um Pull Request com uma descrição objetiva das alterações.
-
-Evite incluir dados pessoais, credenciais, tokens ou informações privadas nos commits.
-
 ## Autores
 
-- **Equipe de desenvolvimento do Prumo** — projeto acadêmico.
-
-> Antes da entrega final, substitua esta identificação pelos nomes completos dos integrantes responsáveis pelo projeto.
+- Símon Asafe
+- Geovanna Lopes
+- Gabriel Dias
