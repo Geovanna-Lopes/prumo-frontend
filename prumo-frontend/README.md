@@ -1,62 +1,113 @@
-# Prumo PWA — Parte 02
+# Prumo — Aplicação Web Progressiva (PWA)
 
-Progressive Web App do marketplace Prumo. Frontend independente (HTML, CSS e JavaScript) que consome a API da Parte 01.
+## Descrição
 
-## O que já existe
+O **Prumo** é um marketplace de serviços criado para conectar pessoas que precisam contratar um serviço a profissionais que podem realizá-lo. Este repositório contém a aplicação frontend, desenvolvida como uma **Progressive Web App (PWA)**, que consome a API REST do projeto.
 
-- Cadastro e login com JWT.
-- Telas de exploração, publicação, minhas publicações, conversas, contratos, notificações, perfil e modo offline.
-- Operações de criação, consulta, edição e exclusão de publicações; operações específicas de propostas, contratos, pagamentos, avaliações, mensagens e notificações.
-- `manifest.webmanifest`, ícones, service worker, cache do app shell, tela offline e instalação em dispositivos compatíveis.
+A interface permite explorar serviços publicados, criar uma conta, autenticar-se e acompanhar as interações relacionadas às publicações. O backend está disponível no repositório [prumo-backend](https://github.com/Geovanna-Lopes/prumo-backend).
 
-## Configurar a API
+## Funcionalidades
 
-Edite `assets/js/config.js` e substitua:
+- Exploração e pesquisa de serviços publicados.
+- Cadastro e login de usuários.
+- Publicação, consulta, edição, alteração de status e exclusão de serviços.
+- Visualização e gerenciamento das próprias publicações.
+- Conversas e troca de mensagens entre usuários.
+- Envio e acompanhamento de propostas.
+- Consulta e acompanhamento de contratos.
+- Visualização de notificações.
+- Gerenciamento das informações do perfil.
+- Interface adaptável a diferentes tamanhos de tela.
+- Recursos de PWA: manifesto, ícones, service worker, cache da estrutura principal e suporte à instalação em dispositivos compatíveis.
+- Disponibilização de recursos básicos em modo offline; operações que dependem da API exigem conexão com a internet.
 
-```js
-var PRODUCAO = 'https://SEU-BACKEND.vercel.app/api/v1';
-```
+## Tecnologias utilizadas
 
-pela URL real da API publicada na Vercel, mantendo `/api/v1` no final. Exemplo ilustrativo:
+- **HTML5** — estrutura das páginas.
+- **CSS3** — estilos e responsividade.
+- **JavaScript** — interações e comunicação com a API.
+- **Fetch API** — requisições HTTP ao backend.
+- **Web App Manifest** — metadados para instalação como PWA.
+- **Service Worker** — cache e suporte básico ao uso offline.
+- **Vercel** — hospedagem da aplicação.
 
-```js
-var PRODUCAO = 'https://prumo-backend.vercel.app/api/v1';
-```
+## Pré-requisitos e instalação
 
-Use o endereço real atribuído à sua implantação; o exemplo acima pode já estar ocupado por outro projeto.
+### Pré-requisitos
 
-Em `localhost` ou `127.0.0.1`, o frontend usa automaticamente `http://localhost:3000/api/v1`.
+- Navegador atualizado (Chrome, Edge, Firefox ou Safari).
+- Node.js e npm para executar um servidor local simples.
+- Git para clonar o repositório.
+- API do Prumo em execução e acessível para utilizar as funcionalidades que dependem de dados.
 
-## Executar localmente
+### Instalação
 
-1. Inicie primeiro a API na porta 3000, com o Neon configurado no backend.
-2. Abra esta pasta no VS Code e inicie o Live Server na porta 5500, ou use:
+1. Clone o repositório:
 
-   ```powershell
-   npx serve -l 5500 .
+   ```bash
+   git clone https://github.com/Geovanna-Lopes/prumo-frontend.git
+   cd prumo-frontend/prumo-frontend
    ```
 
-3. No `.env` do backend, mantenha `CORS_ORIGIN=http://localhost:5500,http://127.0.0.1:5500`.
-4. Acesse `http://localhost:5500`.
+2. Confirme a URL da API no arquivo `assets/js/config.js`. A configuração de produção já aponta para a API publicada. Para desenvolvimento local, a aplicação utiliza automaticamente `http://localhost:3000/api/v1` quando acessada por `localhost` ou `127.0.0.1`.
 
-## Publicar na Vercel
+3. Se necessário, ajuste a origem autorizada no backend (`CORS_ORIGIN`) para corresponder ao endereço usado no servidor local.
 
-1. Crie um repositório GitHub vazio chamado `prumo-frontend`.
-2. Envie o conteúdo desta pasta para a raiz do repositório.
-3. Na Vercel, selecione **Add New → Project** e importe `prumo-frontend`.
-4. Framework Preset: **Other**; Root Directory: `./`; Build Command: deixe vazio; Output Directory: deixe o padrão/raiz (`.` se a tela solicitar).
-5. Publique.
-6. Copie a URL pública que a Vercel atribuiu e cadastre-a no backend em `CORS_ORIGIN`.
-7. Faça Redeploy do backend para aplicar o CORS.
+Não é necessário instalar dependências de frontend para a versão atual, pois a aplicação utiliza HTML, CSS e JavaScript sem processo de compilação.
 
-## Testar a PWA
+## Uso
 
-- Acesse o site por HTTPS (a Vercel já fornece HTTPS).
-- No Chrome/Edge, abra DevTools → Application e confira Manifest e Service Workers.
-- No Android/Chrome, use o menu do navegador para instalar o app. No iPhone/Safari, use Compartilhar → Adicionar à Tela de Início.
-- Teste abrir o app após a primeira visita sem conexão. As telas estáticas podem abrir pelo cache; operações que dependem da API precisam de internet.
-- Ao alterar arquivos do app shell, atualize a constante `VERSION` em `sw.js` para invalidar o cache antigo.
+A aplicação pode ser executada por meio de um servidor HTTP local. Na pasta do frontend, execute:
 
-## Observação de segurança
+```bash
+npx serve -l 5500 .
+```
 
-O token de autenticação é mantido no `localStorage` nesta versão. Proteja a conta e evite utilizar o app em dispositivos compartilhados. Não coloque credenciais do Neon ou segredos JWT no frontend.
+Em seguida, acesse:
+
+```
+http://localhost:5500
+```
+
+Certifique-se de que a API esteja em execução e configurada para aceitar a origem local. Também é possível utilizar uma extensão como Live Server no Visual Studio Code.
+
+Na versão publicada, acesse o endereço de produção disponibilizado pela Vercel. Em navegadores e dispositivos compatíveis, a aplicação pode ser instalada pelo recurso de instalação do próprio navegador.
+
+## Integração com a API
+
+A URL base da API é definida em `assets/js/config.js`. As requisições são direcionadas ao backend do Prumo, que gerencia autenticação, regras de negócio e persistência dos dados.
+
+As operações protegidas utilizam o token JWT retornado pelo login. Credenciais do banco de dados e o segredo JWT pertencem exclusivamente ao backend e não devem ser incluídos neste repositório.
+
+## Estrutura do projeto
+
+```
+prumo-frontend/
+├── assets/
+│   ├── css/          # Folhas de estilo
+│   ├── icons/        # Ícones da aplicação e da PWA
+│   └── js/           # Configuração e lógica JavaScript
+├── *.html            # Páginas da aplicação
+├── manifest.webmanifest
+├── sw.js             # Service Worker
+├── vercel.json
+└── README.md
+```
+
+## Contribuição
+
+Sugestões e contribuições são bem-vindas. Para colaborar:
+
+1. Crie um fork do repositório.
+2. Crie uma branch para sua alteração.
+3. Implemente a melhoria mantendo a identidade visual e os padrões existentes.
+4. Teste a navegação e a integração com a API.
+5. Envie um Pull Request com uma descrição objetiva das alterações.
+
+Evite incluir dados pessoais, credenciais, tokens ou informações privadas nos commits.
+
+## Autores
+
+- **Equipe de desenvolvimento do Prumo** — projeto acadêmico.
+
+> Antes da entrega final, substitua esta identificação pelos nomes completos dos integrantes responsáveis pelo projeto.
