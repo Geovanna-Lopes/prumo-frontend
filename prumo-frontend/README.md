@@ -94,7 +94,7 @@ prumo-frontend/
 └── README.md
 ```
 
-## Autores
+## AUTORES/ALUNOS
 
 - Símon Asafe
 - Geovanna Lopes
